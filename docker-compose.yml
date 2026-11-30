@@ -1,0 +1,68 @@
+services:
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes: [redis-data:/data]
+    restart: unless-stopped
+  api:
+    build: ./worker
+    command: ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["8000:8000"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      CLIP_WORKER_SECRET: ${CLIP_WORKER_SECRET}
+      CLIPFORGE_DATA_DIR: /data
+      AUTOCLIP_HOME: /data/autoclip-home
+      JOB_TIMEOUT_SECONDS: ${JOB_TIMEOUT_SECONDS:-21600}
+      MAX_VIDEO_SECONDS: ${MAX_VIDEO_SECONDS:-7200}
+      AUTOCLIP_PROVIDER: ${AUTOCLIP_PROVIDER:-openai}
+      AUTOCLIP_OPENAI_KEY: ${AUTOCLIP_OPENAI_KEY:-}
+      AUTOCLIP_OPENAI_MODEL: ${AUTOCLIP_OPENAI_MODEL:-gpt-4o-mini}
+      AUTOCLIP_ANTHROPIC_KEY: ${AUTOCLIP_ANTHROPIC_KEY:-}
+      AUTOCLIP_GEMINI_KEY: ${AUTOCLIP_GEMINI_KEY:-}
+      AUTOCLIP_OLLAMA_MODEL: ${AUTOCLIP_OLLAMA_MODEL:-llama3.1:8b}
+      AUTOCLIP_OLLAMA_BASE_URL: ${AUTOCLIP_OLLAMA_BASE_URL:-http://ollama:11434}
+      AUTOCLIP_WHISPER_MODEL: ${AUTOCLIP_WHISPER_MODEL:-small}
+      R2_ENDPOINT_URL: ${R2_ENDPOINT_URL:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
+    volumes: [worker-data:/data]
+    depends_on: [redis]
+    restart: unless-stopped
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["local-ai"]
+    volumes: [ollama-data:/root/.ollama]
+    restart: unless-stopped
+  worker:
+    build: ./worker
+    command: ["sh", "-c", "rq worker clipforge --url $${REDIS_URL:-redis://redis:6379/0} --with-scheduler"]
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      CLIPFORGE_DATA_DIR: /data
+      AUTOCLIP_HOME: /data/autoclip-home
+      JOB_TIMEOUT_SECONDS: ${JOB_TIMEOUT_SECONDS:-21600}
+      MAX_VIDEO_SECONDS: ${MAX_VIDEO_SECONDS:-7200}
+      AUTOCLIP_PROVIDER: ${AUTOCLIP_PROVIDER:-openai}
+      AUTOCLIP_OPENAI_KEY: ${AUTOCLIP_OPENAI_KEY:-}
+      AUTOCLIP_OPENAI_MODEL: ${AUTOCLIP_OPENAI_MODEL:-gpt-4o-mini}
+      AUTOCLIP_ANTHROPIC_KEY: ${AUTOCLIP_ANTHROPIC_KEY:-}
+      AUTOCLIP_GEMINI_KEY: ${AUTOCLIP_GEMINI_KEY:-}
+      AUTOCLIP_OLLAMA_MODEL: ${AUTOCLIP_OLLAMA_MODEL:-llama3.1:8b}
+      AUTOCLIP_OLLAMA_BASE_URL: ${AUTOCLIP_OLLAMA_BASE_URL:-http://ollama:11434}
+      AUTOCLIP_WHISPER_MODEL: ${AUTOCLIP_WHISPER_MODEL:-small}
+      R2_ENDPOINT_URL: ${R2_ENDPOINT_URL:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET: ${R2_BUCKET:-}
+      R2_PUBLIC_BASE_URL: ${R2_PUBLIC_BASE_URL:-}
+    volumes: [worker-data:/data]
+    depends_on: [redis,api]
+    restart: unless-stopped
+volumes:
+  redis-data:
+  worker-data:
+  ollama-data:
+
